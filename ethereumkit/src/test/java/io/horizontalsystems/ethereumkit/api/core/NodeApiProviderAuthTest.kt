@@ -15,16 +15,18 @@ import org.junit.Test
 import java.net.URI
 
 // The endpoints of one source may belong to different providers, so a provider must only ever
-// receive its own secret.
+// receive its own secret and its own headers.
 class NodeApiProviderAuthTest {
 
     private class Server(private val alive: Boolean) {
         val authorizations = mutableListOf<String?>()
+        val apiKeys = mutableListOf<String?>()
 
         private val server = MockWebServer().apply {
             dispatcher = object : Dispatcher() {
                 override fun dispatch(request: RecordedRequest): MockResponse {
                     authorizations.add(request.getHeader("Authorization"))
+                    apiKeys.add(request.getHeader("X-API-Key"))
                     return if (alive) {
                         MockResponse()
                             .setHeader("Content-Type", "application/json")
@@ -97,6 +99,30 @@ class NodeApiProviderAuthTest {
         val source = RpcSource.Http(listOf(up.uri), null)
 
         assertEquals(16L, blockNumber(source))
+        assertEquals(listOf<String?>(null), up.authorizations)
+    }
+
+    @Test
+    fun eachEndpointReceivesItsOwnHeaders() {
+        val source = RpcSource.Http(
+            listOf(
+                RpcSource.Endpoint(down.uri, headers = mapOf("X-API-Key" to "first-key")),
+                RpcSource.Endpoint(up.uri),
+            )
+        )
+
+        assertEquals(16L, blockNumber(source))
+        assertEquals(listOf<String?>("first-key"), down.apiKeys)
+        assertEquals(listOf<String?>(null), up.apiKeys)
+    }
+
+    @Test
+    fun sharedHeadersGoToEveryEndpoint() {
+        val source = RpcSource.Http(listOf(down.uri, up.uri), null, mapOf("X-API-Key" to "shared-key"))
+
+        assertEquals(16L, blockNumber(source))
+        assertEquals(listOf<String?>("shared-key"), down.apiKeys)
+        assertEquals(listOf<String?>("shared-key"), up.apiKeys)
         assertEquals(listOf<String?>(null), up.authorizations)
     }
 }

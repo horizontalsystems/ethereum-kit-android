@@ -3,16 +3,24 @@ package io.horizontalsystems.ethereumkit.models
 import java.net.URI
 
 sealed class RpcSource {
-    /** One URL of an HTTP source, with the secret that belongs to it. */
-    data class Endpoint(val uri: URI, val auth: String? = null)
+    /**
+     * One URL of an HTTP source, with the secret and the request headers that belong to it.
+     * [headers] are sent as given with every request to [uri].
+     */
+    data class Endpoint(
+        val uri: URI,
+        val auth: String? = null,
+        val headers: Map<String, String> = emptyMap(),
+    )
 
     /**
      * The endpoints are tried in order. Each carries its own secret, so endpoints of different
      * providers can share one source and no provider receives another's secret.
      */
     data class Http(val endpoints: List<Endpoint>) : RpcSource() {
-        /** A single provider: every one of [uris] gets the same [auth]. */
-        constructor(uris: List<URI>, auth: String?) : this(uris.map { Endpoint(it, auth) })
+        /** A single provider: every one of [uris] gets the same [auth] and [headers]. */
+        constructor(uris: List<URI>, auth: String?, headers: Map<String, String> = emptyMap()) :
+            this(uris.map { Endpoint(it, auth, headers) })
 
         val uris: List<URI>
             get() = endpoints.map { it.uri }

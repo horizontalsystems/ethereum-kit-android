@@ -11,6 +11,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.converter.scalars.ScalarsConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.Header
+import retrofit2.http.HeaderMap
 import retrofit2.http.Headers
 import retrofit2.http.POST
 import retrofit2.http.Url
@@ -54,7 +55,7 @@ class NodeApiProvider(
         val json = gson.toJson(rpc)
 
         return failover.execute { endpoint ->
-            rpc.parseResponse(service.execute(endpoint.uri, authorization(endpoint.auth), json), gson)
+            rpc.parseResponse(service.execute(endpoint.uri, authorization(endpoint.auth), endpoint.headers, json), gson)
         }
     }
 
@@ -65,13 +66,14 @@ class NodeApiProvider(
             @Url uri: URI,
             // Left out of the request when null
             @Header("Authorization") authorization: String?,
+            @HeaderMap headers: Map<String, String>,
             @Body jsonRpc: String,
         ): RpcResponse
     }
 
     companion object {
-        // The secret belongs to one endpoint, so the header is built for each request and
-        // not set on the shared client.
+        // The secret and the headers belong to one endpoint, so they are set on each request
+        // and not on the shared client.
         internal fun authorization(auth: String?): String? = auth?.let { Credentials.basic("", it) }
     }
 
