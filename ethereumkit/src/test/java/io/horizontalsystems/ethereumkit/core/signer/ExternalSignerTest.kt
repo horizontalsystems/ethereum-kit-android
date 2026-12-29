@@ -423,9 +423,18 @@ class ExternalSignerTest {
         )
 
         for (call in calls) {
-            val deferred = supervisorScope { async { call() }.also { it.join() } }
+            // The stub cancels the job itself, so that the job ends cancelled says nothing: what
+            // counts is that the call does not return with the signature
+            var returned = false
+            val deferred = supervisorScope {
+                async {
+                    call()
+                    returned = true
+                }.also { it.join() }
+            }
 
             assertTrue(deferred.isCancelled)
+            assertTrue(!returned)
         }
 
         assertEquals(calls.size, stub.digests.size)
