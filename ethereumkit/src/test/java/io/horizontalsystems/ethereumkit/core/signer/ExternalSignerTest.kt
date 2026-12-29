@@ -345,6 +345,31 @@ class ExternalSignerTest {
     }
 
     @Test
+    fun callerThatChangesItsArraysWhileSigningGetsWhatItAskedFor() = runBlocking {
+        val key = KeySigner(privateKeys[0])
+        val reference = ExternalSigner(Chain.Ethereum, key)
+        // Signs, then lets the caller change its arrays before the signature is handed back
+        fun signer(change: () -> Unit) = ExternalSigner(Chain.Ethereum, StubSigner(key.publicKey) { digest ->
+            key.sign(digest).also { change() }
+        })
+
+        val hash = CryptoUtils.sha3("message".toByteArray())
+        assertArrayEquals(
+            reference.signed(hash.copyOf(), isLegacy = true),
+            signer { hash.fill(0) }.signed(hash, isLegacy = true)
+        )
+
+        val recipient = Address(to.raw.copyOf())
+        val input = byteArrayOf(1, 2, 3, 4)
+        val expected = reference.signedTransaction(to, BigInteger.ONE, byteArrayOf(1, 2, 3, 4), GasPrice.Legacy(1), 21000, 0)
+        val changing = signer {
+            recipient.raw.fill(0)
+            input.fill(0)
+        }
+        assertArrayEquals(expected, changing.signedTransaction(recipient, BigInteger.ONE, input, GasPrice.Legacy(1), 21000, 0))
+    }
+
+    @Test
     fun signerErrorIsRethrown() = runBlocking {
         val publicKey = KeySigner(privateKeys[0]).publicKey
         val failure = SignerFailure()

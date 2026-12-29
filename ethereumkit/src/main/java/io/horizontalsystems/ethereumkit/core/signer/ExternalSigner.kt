@@ -52,13 +52,15 @@ class ExternalSigner internal constructor(
         gasLimit: Long,
         nonce: Long
     ): ByteArray {
+        // Copies: the bytes that are hashed must be the bytes that are encoded, also when the
+        // caller changes its arrays while the signer works
         val rawTransaction = RawTransaction(
             gasPrice,
             gasLimit,
-            address,
+            Address(address.raw.copyOf()),
             value,
             nonce,
-            transactionInput
+            transactionInput.copyOf()
         )
         val signature = signature(rawTransaction)
         return TransactionBuilder.encode(rawTransaction, signature, chainId)

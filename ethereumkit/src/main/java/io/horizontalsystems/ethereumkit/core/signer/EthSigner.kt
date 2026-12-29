@@ -43,7 +43,8 @@ class EthSigner(
                 throw Signer.SignError.InvalidMessageLength()
             }
 
-            return message
+            // A copy: the caller may change its array while the signer works
+            return message.copyOf()
         }
 
         internal fun digest(eip712TypedData: String, eip712Encoder: EIP712Encoder = EIP712Encoder()): ByteArray {
