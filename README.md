@@ -104,6 +104,28 @@ val seed = Mnemonic().toSeed(listOf("mnemonic", "phrase"), "passphrase_if_exists
 val signer = Signer.getInstance(seed, Chain.Ethereum)
 ```
 
+`Signer.getInstance(seed, chain)` and `Signer.getInstance(privateKey, chain)` are deprecated. To keep the seed and the private key out of the kit, implement `ISigner` and sign through `ExternalSigner`:
+
+```kotlin
+class MySigner(
+    override val publicKey: ByteArray // compressed (33 bytes) or uncompressed (65 bytes)
+) : ISigner {
+
+    override suspend fun sign(digest: ByteArray): ByteArray {
+        // Sign the 32-byte digest with the key you hold: r (32), s (32, low), recovery id (0 or 1)
+    }
+}
+
+val signer = ExternalSigner(Chain.Ethereum, MySigner(publicKey))
+val address = signer.address
+
+val signature = signer.signature(rawTransaction)
+val messageSignature = signer.signed(message)
+val typedDataSignature = signer.sign(eip712TypedData = typedDataJson)
+```
+
+`ExternalSigner` hashes and encodes in the kit, gives only the digest to `ISigner`, and throws when the returned signature is not a signature of that digest by `publicKey`.
+
 
 Now you can use it to sign an Ethereum transaction:
 

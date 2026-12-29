@@ -79,6 +79,33 @@ object CryptoUtils {
         return rsigPad + ssigPad + byteArrayOf(recId.toByte())
     }
 
+    /**
+     * The public key that signed the digest, from 65 bytes of `r`, `s` and the recovery id;
+     * null when the bytes are not a signature of the digest.
+     */
+    fun ellipticPublicKey(signature: ByteArray, digest: ByteArray, compressed: Boolean): ByteArray? {
+        if (signature.size != 65) {
+            return null
+        }
+
+        val r = BigInteger(1, signature.copyOfRange(0, 32))
+        val s = BigInteger(1, signature.copyOfRange(32, 64))
+        val recId = signature[64].toInt()
+
+        if (recId !in 0..3 || r.signum() == 0 || r >= CURVE.n || s.signum() == 0 || s >= CURVE.n) {
+            return null
+        }
+
+        val publicKey = try {
+            recoverPubBytesFromSignature(recId, r, s, digest)
+        } catch (error: RuntimeException) {
+            // No point of the curve has r as its x coordinate.
+            null
+        } ?: return null
+
+        return if (compressed) CURVE.curve.decodePoint(publicKey).getEncoded(true) else publicKey
+    }
+
     fun eciesDecrypt(privateKey: BigInteger, message: ECIESEncryptedMessage): ByteArray {
         val ephem = CURVE.curve.decodePoint(message.ephemeralPublicKey)
 

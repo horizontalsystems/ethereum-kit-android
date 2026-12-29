@@ -61,6 +61,7 @@ class Signer(
     }
 
     companion object {
+        @Deprecated("Use ExternalSigner with an ISigner, so that the kit does not receive the private key.")
         fun getInstance(privateKey: BigInteger, chain: Chain): Signer {
             val address = address(privateKey)
 
@@ -71,6 +72,8 @@ class Signer(
             return Signer(transactionBuilder, transactionSigner, ethSigner)
         }
 
+        @Deprecated("Use ExternalSigner with an ISigner, so that the kit does not receive the seed.")
+        @Suppress("DEPRECATION")
         fun getInstance(seed: ByteArray, chain: Chain): Signer {
             return getInstance(privateKey(seed, chain), chain)
         }
@@ -117,10 +120,23 @@ class Signer(
                     .toByteArray()
             return Address(CryptoUtils.sha3(publicKey).takeLast(20).toByteArray())
         }
+
+        /**
+         * The address of a public key: compressed (33 bytes) or uncompressed (65 bytes).
+         */
+        @Throws(ExternalSigner.SignError.InvalidPublicKey::class)
+        fun address(publicKey: ByteArray): Address {
+            return PublicKey(publicKey).address
+        }
     }
 
     open class PrivateKeyValidationError : Exception() {
         class InvalidDataString : PrivateKeyValidationError()
         class InvalidDataLength : PrivateKeyValidationError()
+    }
+
+    open class SignError : Exception() {
+        class InvalidMessageLength : SignError()
+        class InvalidRawTransaction : SignError()
     }
 }
